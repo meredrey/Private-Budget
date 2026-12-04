@@ -1188,7 +1188,7 @@ body{background:#d8d2e8;font-family:-apple-system,BlinkMacSystemFont,'Helvetica 
       <button onclick="domCompareCloud()" style="width:100%;margin-top:6px;padding:7px;border:1px solid #c7bce0;border-radius:9px;background:#fff;color:#5e4d82;font-size:11px;font-weight:600;cursor:pointer">🔎 Porównaj dom z chmurą (wskaże różnice)</button>
       <div id="dom-fingerprint" style="font-size:11px;color:#4a4060;text-align:center;margin-top:6px;font-family:monospace;white-space:pre-line"></div>
     </div>
-    <div style="font-size:10px;color:#b0a4cc;text-align:center;margin-top:10px;padding-top:8px;border-top:1px solid #e5e0f0">wersja: <b>2026-11-05e · diff</b><br><span style="font-size:9px">jeśli na telefonie jest inna/starsza — to cache, zrób twarde odświeżenie</span></div>
+    <div style="font-size:10px;color:#b0a4cc;text-align:center;margin-top:10px;padding-top:8px;border-top:1px solid #e5e0f0">wersja: <b>2026-12-04f · rata</b><br><span style="font-size:9px">jeśli na telefonie jest inna/starsza — to cache, zrób twarde odświeżenie</span></div>
     <!-- Dodaj nowy -->
     <div style="background:#f4f1fc;border-radius:14px;padding:14px;margin-top:8px">
       <div style="font-size:11px;font-weight:700;color:#4a4060;margin-bottom:10px">+ Nowy wydatek domowy</div>
@@ -2506,12 +2506,15 @@ function domGetHipoteka(){
   // Najpierw z zapisanych danych (niezależnie od tego czy input jest widoczny)
   const savedMata = mataData[mataYM]?.hipotekaAmt;
   if(savedMata && savedMata > 0) return savedMata;
+  // Przeniesienie z ostatniego miesiąca, w którym rata była ustawiona (rata jest stała)
+  const ks=Object.keys(mataData).filter(k=>/^\d{4}-\d{2}$/.test(k) && mataData[k] && mataData[k].hipotekaAmt>0).sort();
+  if(ks.length) return mataData[ks[ks.length-1]].hipotekaAmt;
   // Fallback do inputów jeśli są widoczne
   const mataInp = parseFloat(document.getElementById('mata-hipoteka-inp')?.value);
   if(!isNaN(mataInp) && mataInp > 0) return mataInp;
   const domInp = parseFloat(document.getElementById('dom-hipoteka-inp')?.value);
   if(!isNaN(domInp) && domInp > 0) return domInp;
-  return 2500;
+  return 3299.35;
 }
 
 function domRenderPace(){
@@ -4182,7 +4185,7 @@ function renderMata(){
   const vacEl=document.getElementById('mata-vac-days-inp');if(vacEl)vacEl.value=saved.vacationDays||'';
   const sickEl=document.getElementById('mata-sick-days-inp');if(sickEl)sickEl.value=saved.sickDays||'';
   const hipEl=document.getElementById('mata-hipoteka-inp');
-  if(hipEl&&saved.hipotekaAmt!=null)hipEl.value=saved.hipotekaAmt;
+  if(hipEl)hipEl.value=(saved.hipotekaAmt!=null?saved.hipotekaAmt:domGetHipoteka());
   // Restore salary mode — najpierw wpisz wartości, potem przełącz tryb
   const mode=saved.salaryMode||'forecast';
   if(mode==='actual'){
@@ -4219,7 +4222,7 @@ function renderMata(){
   const planSum=allExp.reduce((s,e)=>s+(domGetPlan(e,mataYM)||0),0);
   const skladka=Math.max(0,(planSum-domGetIncome())/2);
   const mbankStd=parseFloat(mbStdEl?.value)||2000;const mbankExtra=parseFloat(mbExtraEl?.value)||0;
-  const mbankTotal=mbankStd+mbankExtra;const pozostaje=totalIncome-2500-skladka-mbankTotal;
+  const mbankTotal=mbankStd+mbankExtra;const pozostaje=totalIncome-domGetHipoteka()-skladka-mbankTotal;
   const skEl=document.getElementById('mata-skladka-dom');if(skEl)skEl.textContent=`− ${fmt(Math.round(skladka))} zł`;
   const pzEl=document.getElementById('mata-pozostaje');if(pzEl){pzEl.textContent=`${fmt(Math.round(pozostaje))} zł`;pzEl.style.color=pozostaje<0?'#f4a8c0':'#fff';}
   const mtEl=document.getElementById('mata-mbank-total');if(mtEl)mtEl.textContent=`${fmt(mbankTotal)} zł`;
@@ -4240,13 +4243,12 @@ function mataToggleParams(){
 
 function mataGetHipoteka(){
   const saved = mataData[mataYM]?.hipotekaAmt;
-  if(saved!=null) return saved;
-  const el = document.getElementById('mata-hipoteka-inp');
-  return parseFloat(el?.value)||2500;
+  if(saved!=null && saved>0) return saved;
+  return domGetHipoteka();
 }
 
 function mataHipotekaChanged(){
-  const val = parseFloat(document.getElementById('mata-hipoteka-inp')?.value)||2500;
+  const val = parseFloat(document.getElementById('mata-hipoteka-inp')?.value)||domGetHipoteka();
   if(!mataData[mataYM]) mataData[mataYM]={};
   mataData[mataYM].hipotekaAmt = val;
   mataScheduleSave();
@@ -4444,7 +4446,7 @@ function mataTransferCalc(){
   const domIncome=domGetIncome();const skladka=Math.max(0,(planSum-domIncome)/2);
   const mbankStd=(mataData[mataYM]?.mbankStd ?? 2000);
   const mbankExtra=parseFloat(document.getElementById('mata-mbank-extra')?.value)||0;
-  const mbankTotal=mbankStd+mbankExtra;const pozostaje=totalIncome-2500-skladka-mbankTotal;
+  const mbankTotal=mbankStd+mbankExtra;const pozostaje=totalIncome-domGetHipoteka()-skladka-mbankTotal;
   if(!mataData[mataYM])mataData[mataYM]={};
   mataData[mataYM].mbankExtra=mbankExtra||null;mataScheduleSave();
   const skEl=document.getElementById('mata-skladka-dom');if(skEl)skEl.textContent=`− ${fmt(Math.round(skladka))} zł`;
@@ -5114,7 +5116,7 @@ function renderStrategy(){
   const allExp=domAllFlat();
   const planSum=allExp.reduce((s,e)=>s+(domGetPlan(e,mataYM)||0),0);
   const skladka=Math.max(0,(planSum-domGetIncome())/2);
-  const mbankStd=mataData[mataYM]?.mbankStd||2000;const surplus=Math.max(0,salary-2500-skladka-mbankStd);
+  const mbankStd=mataData[mataYM]?.mbankStd||2000;const surplus=Math.max(0,salary-domGetHipoteka()-skladka-mbankStd);
   const savAmount=Math.round(surplus*0.30);
   const s1eta=document.getElementById('strat-s1-eta');
   if(s1eta){if(cushion>=cushionGoal){s1eta.textContent='✅ Cel osiągnięty!';s1eta.style.color='#3d7a60';}else if(savAmount>0){const m=Math.ceil((cushionGoal-cushion)/savAmount);const d=new Date();d.setMonth(d.getMonth()+m);s1eta.textContent=`Za ${m} mies. — ${d.toLocaleDateString('pl-PL',{month:'long',year:'numeric'})}`;s1eta.style.color='#7a6e98';}}
